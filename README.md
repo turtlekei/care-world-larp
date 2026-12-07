@@ -35,7 +35,12 @@ node scripts/build-data.js            # 一般建置（素材網址為空時會�
 node scripts/build-data.js --strict   # 部署前使用，警告也視為失敗
 
 # 自動化測試（不需要 Google 帳號）
-node --test tests/
+npm install            # 第一次執行：安裝測試用的 jsdom（不會推送到 GAS）
+npm test               # 後端邏輯測試（18 項）
+npm run test:ui        # 前端互動測試（35 項，載入實際頁面）
+
+# 推送到 Apps Script（只更新程式，不建立部署）
+clasp push -f
 ```
 
 ## 本機開發前提

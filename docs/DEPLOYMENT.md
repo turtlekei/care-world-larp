@@ -19,18 +19,13 @@ clasp login         # 由你本人登入 Google 帳號
 
 在 Google Apps Script 設定頁開啟「Google Apps Script API」。
 
-## 2. 建立 `.clasp.json`（尚未建立）
+## 2. 建立 GAS 專案（已完成）
 
-部署前建立，內容如下（`scriptId` 由 `clasp create` 產生或從 GAS 專案設定複製）：
+已執行 `clasp create --type webapp --title "CARE 01" --rootDir src`，產生本機的 `.clasp.json`。
 
-```json
-{
-  "scriptId": "<你的 Script ID>",
-  "rootDir": "src"
-}
-```
-
-`.clasp.json` 含有你的專案識別碼，建議不要提交到公開 Repo（見 Git 忽略設定的待決事項）。
+- `.clasp.json` 含有你的 Apps Script 專案 ID，已加入 `.gitignore`，**不會進入 Git**。
+- 注意：`clasp create` 會覆寫 `src/appsscript.json`，我們已還原為 Web App 版本。之後若再執行 `clasp create` 要先備份。
+- 專案目前只有程式碼，**尚未建立任何部署**。
 
 ## 3. 建置資料
 

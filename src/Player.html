@@ -10,28 +10,22 @@
   <div id="banner" class="player-banner">連線中…</div>
 
   <main class="player-shell">
-    <!-- 角色封面（Stage 0 起可見） -->
-    <section id="cover" class="card hidden">
-      <img id="portrait" class="player-portrait" alt="">
-      <h2 id="roleName" class="wrap"></h2>
-      <p id="roleMeta" class="wrap"></p>
-    </section>
+    <!-- 新內容解鎖通知（不強制跳轉，由玩家自行點擊） -->
+    <div id="unlockNotice" class="unlock-notice hidden">
+      <span id="unlockText"></span>
+      <button id="unlockGo" type="button">前往閱讀</button>
+    </div>
 
-    <!-- 等待主持人 -->
-    <section id="waiting" class="card hidden">
-      <h3>等待主持人開始</h3>
-      <p>活動開始後，這裡會顯示你的角色故事。</p>
-    </section>
+    <nav id="pageNav" class="page-nav" aria-label="頁面導覽"></nav>
 
-    <!-- 已解鎖內容（Phase 03 完成完整 P02～P09） -->
-    <section id="content" class="hidden"></section>
+    <!-- 各頁內容由 PlayerScript.html 依解鎖狀態產生 -->
+    <div id="pages"></div>
 
-    <!-- 本機暫存狀態（回答功能於 Phase 03 完成） -->
     <p id="storageNotice" class="status hidden" style="margin-top:16px"></p>
   </main>
 
   <script>
-    // 角色代號由伺服器依網址 ?role= 注入，玩家無法自行改寫為其他角色的內容
+    // 角色代號由伺服器依網址 ?role= 注入
     var INITIAL_ROLE = <?!= JSON.stringify(pageData.roleId) ?>;
   </script>
   <?!= include('PlayerScript') ?>

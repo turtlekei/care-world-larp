@@ -43,6 +43,7 @@
     background: var(--color-white);
     color: var(--color-ink);
   }
+  textarea { min-height: 96px; resize: vertical; }
 
   .status {
     display: inline-block;
@@ -64,23 +65,52 @@
   }
 
   .hidden { display: none !important; }
+  .wrap { overflow-wrap: anywhere; word-break: break-word; }
 
-  /* ---------- 主持人（16:9 投影） ---------- */
-  .host-shell {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
+  /* ================= 主持人（16:9 投影） ================= */
+
+  .host-shell { min-height: 100vh; display: flex; flex-direction: column; }
   .host-stage {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
-    font-size: var(--size-host-body);
+    min-height: 70vh;
   }
+  .login-card { max-width: 420px; width: 100%; }
+
+  .slide-inner { width: 100%; max-width: 1400px; }
+  .slide-counter { font-size: 18px; color: var(--color-sage); margin: 0 0 var(--space-1); }
+  .slide-title { font-size: var(--size-host-title); margin-bottom: var(--space-3); }
+  .slide-heading { font-size: 40px; margin: var(--space-3) 0 var(--space-1); color: var(--color-earth); }
+  .slide-list { font-size: var(--size-host-body); line-height: 1.6; padding-left: 1.2em; margin: 0; }
+  .slide-list li { margin-bottom: var(--space-1); }
+  .cover-body { text-align: center; margin-top: var(--space-3); }
+  .cover-line { font-family: var(--font-serif); font-size: var(--size-host-body); color: var(--color-forest); margin: var(--space-1) 0; }
+
+  .roles-panel {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .role-card {
+    background: var(--color-white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: var(--space-2);
+    text-align: center;
+  }
+  .role-portrait { width: 100%; max-height: 260px; object-fit: cover; border-radius: var(--radius); }
+  .role-name { font-family: var(--font-serif); font-size: 22px; color: var(--color-forest); margin-top: var(--space-1); }
+  .role-identity { font-size: 16px; color: var(--color-ink); }
+  .qr-box { margin-top: var(--space-1); }
+  .qr-box img { width: 180px; height: 180px; image-rendering: pixelated; }
+
   .host-controls {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
@@ -88,14 +118,16 @@
     background: var(--color-white);
     border-top: 1px solid var(--color-sage);
   }
+  .control-group { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
 
-  /* ---------- 玩家（手機直式） ---------- */
+  /* ================= 玩家（手機直式） ================= */
+
   .player-shell {
     max-width: 560px;
     margin: 0 auto;
     padding: var(--space-2) var(--space-2) var(--space-4);
     font-size: var(--size-player-body);
-    line-height: 1.7;
+    line-height: 1.75;
   }
   .player-banner {
     position: sticky;
@@ -108,6 +140,53 @@
     font-size: 14px;
   }
   .player-banner.offline { background: var(--color-danger); }
+
+  .unlock-notice {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: space-between;
+    background: var(--color-earth);
+    color: var(--color-white);
+    border-radius: var(--radius);
+    padding: var(--space-1) var(--space-2);
+    margin-bottom: var(--space-2);
+    font-size: 15px;
+  }
+  .unlock-notice button { background: var(--color-white); color: var(--color-forest); min-height: 36px; padding: 6px 12px; }
+
+  .page-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: var(--space-1);
+    margin-bottom: var(--space-2);
+  }
+  .page-nav button {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 14px;
+    background: var(--color-white);
+    color: var(--color-forest);
+    border: 1px solid var(--color-sage);
+    position: relative;
+  }
+  .page-nav button.active { background: var(--color-forest); color: var(--color-cream); }
+  .page-nav button.new::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-earth);
+  }
+
+  .page-section { display: none; }
+  .page-section.active { display: block; }
+
   .player-portrait {
     width: 100%;
     height: auto;
@@ -115,7 +194,16 @@
     display: block;
     margin-bottom: var(--space-2);
   }
+  .question-list { padding-left: 1.2em; }
+  .question-list li { margin-bottom: 6px; }
+  .field { margin-bottom: var(--space-3); }
+  .field > label { display: block; font-weight: 500; color: var(--color-forest); margin-bottom: 6px; }
+  .field-hint { font-size: 14px; color: var(--color-sage); margin-top: 4px; }
+  .saved-note { font-size: 13px; color: var(--color-ok); min-height: 18px; }
 
-  /* 長文字與小螢幕不溢出 */
-  .wrap { overflow-wrap: anywhere; word-break: break-word; }
+  .audio-box { background: var(--color-white); border-radius: var(--radius); padding: var(--space-2); box-shadow: var(--shadow); margin-bottom: var(--space-2); }
+  .audio-box audio { width: 100%; }
+  .audio-error { color: var(--color-danger); font-size: 14px; margin-top: 6px; }
+
+  .compare { background: var(--color-white); border-left: 4px solid var(--color-earth); padding: var(--space-2); border-radius: var(--radius); margin-bottom: var(--space-2); }
 </style>

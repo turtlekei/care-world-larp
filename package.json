@@ -1,0 +1,14 @@
+{
+  "name": "care-world-larp",
+  "private": true,
+  "description": "CARE Engine（CARE 01）開發工具。GAS 程式在 src/，此檔僅供本機測試。",
+  "scripts": {
+    "build": "node scripts/build-data.js",
+    "build:strict": "node scripts/build-data.js --strict",
+    "test": "node --test tests/gas-logic.test.js",
+    "test:ui": "node tests/ui-smoke.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}

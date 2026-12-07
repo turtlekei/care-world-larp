@@ -1,17 +1,43 @@
 <script>
 /**
- * PlayerScript.html：玩家頁面同步邏輯（Phase 02 骨架）
+ * PlayerScript.html：玩家角色頁
  *
  * 同步原則：
- * - 每約 5 秒查詢一次階段；上一輪完成後才排下一輪，避免請求堆疊。
- * - 階段或場次有變化時才取得角色內容。
- * - 手機回到前景（visibilitychange）時立即同步。
- * - 暫時斷線時保留已載入的內容，並顯示離線提示。
- * - 回答暫存的 key 含 gameId、sessionId、roleId，避免不同場次或角色互相覆蓋。
+ * - 每約 5 秒查詢一次階段；上一輪完成才排下一輪，不堆疊請求。
+ * - 階段或場次改變時，才向後端取得內容（後端只回傳已解鎖內容）。
+ * - 手機回到前景時立即同步；斷線時保留已載入內容並提示。
+ *
+ * 解鎖原則：
+ * - 新內容解鎖時只顯示通知與入口，不強制跳轉，以免打斷閱讀或填寫。
+ *
+ * 回答暫存：
+ * - 存於本機 localStorage，key 為 care:{gameId}:{sessionId}:{roleId}:{欄位}。
+ * - 無法使用 localStorage 時，改用記憶體暫存並明確提示「可能遺失」。
  */
 (function () {
   var POLL_MS = 5000;
   var BACKOFF_MAX_MS = 30000;
+
+  // 頁面與解鎖階段（對應 docs/ARCHITECTURE.md）
+  var PAGES = [
+    { id: 'P01', title: '角色封面', stage: 0 },
+    { id: 'P02', title: '生命閱歷', stage: 1 },
+    { id: 'P03', title: '事件一', stage: 2 },
+    { id: 'P04', title: '我的選擇一', stage: 2 },
+    { id: 'P05', title: '事件二', stage: 3 },
+    { id: 'P06', title: '我的選擇二', stage: 3 },
+    { id: 'P07', title: '故事結局', stage: 4 },
+    { id: 'P08', title: '冰山反思', stage: 5 },
+    { id: 'P09', title: '我的禱告', stage: 5 }
+  ];
+
+  var ICEBERG_FIELDS = [
+    { key: 'ice-behavior', label: '行為與選擇' },
+    { key: 'ice-feeling', label: '內在感受' },
+    { key: 'ice-belief', label: '信念與期待' },
+    { key: 'ice-need', label: '深層需求' },
+    { key: 'ice-discovery', label: '新發現' }
+  ];
 
   var player = {
     roleId: INITIAL_ROLE,
@@ -21,10 +47,22 @@
     content: null,
     inFlight: false,
     timer: null,
-    failures: 0
+    failures: 0,
+    rendered: {},     // 已產生 DOM 的頁面
+    unseen: {},       // 新解鎖但尚未打開過的頁面
+    activePage: null
   };
 
+  var memStore = {};      // localStorage 不可用時的備援
+  var storageOK = checkStorage();
+
   function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
 
   function call(fnName, args, onOk, onFail) {
     var runner = google.script.run
@@ -37,6 +75,8 @@
       });
     runner[fnName].apply(runner, args || []);
   }
+
+  function unlocked(page) { return player.stage !== null && player.stage >= page.stage; }
 
   /* ---------- 輪詢 ---------- */
 
@@ -52,21 +92,16 @@
 
     call('getGameState', [], function (state) {
       player.inFlight = false;
-      player.failures = 0;
-      setOnline();
-
       var changed = state.stage !== player.stage || state.sessionId !== player.sessionId;
       if (changed) {
         loadContent();
       } else {
+        onOnline();
         schedule(POLL_MS);
       }
     }, function (err) {
       player.inFlight = false;
-      player.failures++;
-      setOffline(err);
-      var backoff = Math.min(POLL_MS * Math.pow(2, player.failures - 1), BACKOFF_MAX_MS);
-      schedule(backoff);
+      onOffline(err, true);
     });
   }
 
@@ -74,81 +109,274 @@
     player.inFlight = true;
     call('getRoleContent', [player.roleId], function (res) {
       player.inFlight = false;
-      player.failures = 0;
-      setOnline();
-      player.gameId = res.gameId;
-      player.sessionId = res.sessionId;
-      player.stage = res.stage;
-      player.content = res.content;
-      render();
+      onOnline();
+      // 先排下一輪，確保渲染發生錯誤時輪詢不會中斷
       schedule(POLL_MS);
+      applyContent(res);
     }, function (err) {
       player.inFlight = false;
-      player.failures++;
-      setOffline(err);
-      schedule(Math.min(POLL_MS * Math.pow(2, player.failures - 1), BACKOFF_MAX_MS));
+      onOffline(err, true);
     });
   }
 
-  // 手機切回前景：立即同步一次
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') poll();
-  });
+  function onOffline(err, retry) {
+    player.failures++;
+    var b = $('banner');
+    b.classList.add('offline');
+    b.textContent = '連線中斷，正在重新連線…（已載入的內容仍可閱讀）';
+    if (retry) schedule(Math.min(POLL_MS * Math.pow(2, player.failures - 1), BACKOFF_MAX_MS));
+  }
 
-  /* ---------- 顯示 ---------- */
-
-  function setOnline() {
+  function onOnline() {
+    player.failures = 0;
     var b = $('banner');
     b.classList.remove('offline');
     b.textContent = '已同步';
   }
 
-  function setOffline(err) {
-    var b = $('banner');
-    b.classList.add('offline');
-    b.textContent = '連線中斷，正在重新連線…（已載入的內容仍可閱讀）';
-  }
+  // 手機切回前景：立即同步
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') poll();
+  });
 
-  function render() {
-    var c = player.content;
-    if (!c) return;
+  /* ---------- 套用伺服器內容 ---------- */
 
-    $('cover').classList.remove('hidden');
-    $('portrait').src = c.portrait || '';
-    $('portrait').alt = c.name;
-    $('roleName').textContent = c.name;
-    $('roleMeta').textContent = c.age + ' 歲 ｜ ' + c.identity;
+  function applyContent(res) {
+    var sessionChanged = res.sessionId !== player.sessionId || res.gameId !== player.gameId;
+    var prevStage = player.stage;
 
-    if (player.stage === 0) {
-      $('waiting').classList.remove('hidden');
-      $('content').classList.add('hidden');
-    } else {
-      $('waiting').classList.add('hidden');
-      $('content').classList.remove('hidden');
-      // Phase 03 會完成完整頁面；此處先顯示目前已解鎖的段落名稱
-      $('content').innerHTML = '<div class="card"><h3>目前階段：' + player.stage +
-        '</h3><p>已解鎖內容：' + unlockedSections(c).join('、') + '</p></div>';
+    player.gameId = res.gameId;
+    player.sessionId = res.sessionId;
+    player.stage = res.stage;
+    player.content = res.content;
+
+    if (sessionChanged) {
+      // 新場次（或首次載入）：重建所有頁面，回答 key 會自動換成新場次
+      player.rendered = {};
+      player.unseen = {};
+      $('pages').innerHTML = '';
+      player.activePage = null;
     }
+
+    buildNewPages();
+    // 等待提示只在階段 0 顯示
+    document.querySelectorAll('.wait-note').forEach(function (el) {
+      el.classList.toggle('hidden', player.stage !== 0);
+    });
+    renderNav();
+
+    // 新解鎖：只顯示通知，不切換頁面
+    if (!sessionChanged && res.stage > prevStage) {
+      notifyUnlock(prevStage);
+    }
+
+    if (!player.activePage) {
+      // 首次顯示：預設停在目前最新已解鎖的頁面
+      var last = null;
+      PAGES.forEach(function (p) { if (unlocked(p)) last = p.id; });
+      showPage(last || 'P01');
+    }
+    refreshCompare();
   }
 
-  function unlockedSections(c) {
-    var names = [];
-    if (c.biography) names.push('人物生命閱歷');
-    if (c.event01) names.push('事件一');
-    if (c.event02) names.push('事件二');
-    if (c.ending) names.push('故事結局');
-    if (c.reflection) names.push('冰山反思與禱告');
-    return names.length ? names : ['（尚無）'];
+  /* ---------- 頁面產生（只產生一次，避免覆蓋正在輸入的內容） ---------- */
+
+  function buildNewPages() {
+    PAGES.forEach(function (p) {
+      if (!unlocked(p) || player.rendered[p.id]) return;
+      if (!hasData(p.id)) return; // 伺服器尚未給出該頁資料時不產生
+      var section = document.createElement('section');
+      section.className = 'page-section';
+      section.id = 'page-' + p.id;
+      section.innerHTML = pageHtml(p.id);
+      $('pages').appendChild(section);
+      player.rendered[p.id] = true;
+      restoreAnswers(section);
+      bindAudio(section);
+    });
   }
 
-  /* ---------- 回答暫存（key 規則） ---------- */
+  function hasData(id) {
+    var c = player.content;
+    if (!c) return false;
+    switch (id) {
+      case 'P01': return true;
+      case 'P02': return !!c.biography;
+      case 'P03': case 'P04': return !!c.event01;
+      case 'P05': case 'P06': return !!c.event02;
+      case 'P07': return !!c.ending;
+      case 'P08': case 'P09': return !!c.reflection;
+    }
+    return false;
+  }
 
-  // 之後 Phase 03 會用於思考與選擇欄位；此處先提供規則與可用性偵測
-  window.answerKey = function (gameId, sessionId, roleId, field) {
-    return ['care', gameId, sessionId, roleId, field].join(':');
-  };
+  function pageHtml(id) {
+    var c = player.content;
+    switch (id) {
+      case 'P01':
+        return '<div class="card">' +
+          '<img class="player-portrait" alt="' + esc(c.name) + '" src="' + esc(c.portrait) + '">' +
+          '<h2 class="wrap">' + esc(c.name) + '</h2>' +
+          '<p class="wrap">' + esc(c.age) + ' 歲 ｜ ' + esc(c.identity) + '</p>' +
+          '<p class="wrap wait-note"><strong>等待主持人開始</strong><br>活動開始後，這裡會出現你的角色故事。</p>' +
+          '</div>';
 
-  function storageAvailable() {
+      case 'P02':
+        return '<h2>人物生命閱歷</h2>' +
+          audioHtml(c.audio) +
+          c.biography.map(function (p) { return '<p class="wrap">' + esc(p) + '</p>'; }).join('') +
+          '<div class="card"><h3>閱讀與雙人討論引導</h3><ul class="question-list">' +
+          '<li>閱讀完五段故事，再播放語音自白。</li>' +
+          '<li>和同角色的夥伴交流：你們注意到什麼？</li>' +
+          '<li>你覺得這個角色最需要被理解的是什麼？</li></ul></div>';
+
+      case 'P03':
+        return '<h2>' + esc(c.event01.title) + '</h2>' +
+          '<p class="wrap">' + esc(c.event01.story) + '</p>' +
+          '<h3>思考問題</h3><ul class="question-list">' +
+          c.event01.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') +
+          '</ul>';
+
+      case 'P04':
+        return '<h2>我的選擇一</h2>' +
+          '<p class="field-hint">請依照「' + esc(c.event01.title) + '」的處境，寫下你的決定與原因。</p>' +
+          fieldHtml('e1-decision', '我的決定', '例如：我會先……') +
+          fieldHtml('e1-reason', '我的原因', '你的理由是什麼？');
+
+      case 'P05':
+        return '<h2>' + esc(c.event02.title) + '</h2>' +
+          '<p class="wrap">' + esc(c.event02.story) + '</p>' +
+          '<h3>思考問題</h3><ul class="question-list">' +
+          c.event02.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') +
+          '</ul>';
+
+      case 'P06':
+        return '<h2>我的選擇二</h2>' +
+          '<p class="field-hint">請寫下你的決定、原因，以及可能付出的代價。</p>' +
+          fieldHtml('e2-decision', '我的決定', '') +
+          fieldHtml('e2-reason', '我的原因', '') +
+          fieldHtml('e2-cost', '可能付出的代價', '');
+
+      case 'P07':
+        return '<h2>故事結局</h2>' +
+          '<div class="card wrap">' + esc(c.ending) + '</div>' +
+          '<h3>與自己選擇的比較</h3>' +
+          '<div id="compareBox"></div>';
+
+      case 'P08':
+        return '<h2>冰山反思</h2>' +
+          '<p class="field-hint">從水面下的原因來思考：行為之下，是感受、信念與需要。</p>' +
+          ICEBERG_FIELDS.map(function (f, i) {
+            return fieldHtml(f.key, f.label, c.reflection[i] || '');
+          }).join('');
+
+      case 'P09':
+        return '<h2>我的禱告</h2>' +
+          '<div class="card">' +
+          '<h3>禱告方向</h3><ul class="question-list">' +
+          (c.prayerTopics || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') +
+          '</ul></div>' +
+          fieldHtml('prayer-personal', '我的禱告', '寫下你想為此角色、為身邊的人說的話。');
+    }
+    return '';
+  }
+
+  function fieldHtml(key, label, hint) {
+    return '<div class="field">' +
+      '<label for="f-' + key + '">' + esc(label) + '</label>' +
+      '<textarea id="f-' + key + '" data-field="' + key + '" placeholder="' + esc(hint) + '"></textarea>' +
+      '<div class="saved-note" data-note="' + key + '"></div>' +
+      '</div>';
+  }
+
+  /* ---------- 語音播放器 ---------- */
+
+  function audioHtml(sources) {
+    var list = sources || [];
+    if (!list.length) return '<p class="audio-error">此角色尚無語音。</p>';
+    var srcs = list.map(function (s) {
+      return '<source src="' + esc(s.src) + '" type="' + esc(s.type) + '">';
+    }).join('');
+    return '<div class="audio-box">' +
+      '<p class="wrap"><strong>語音自白</strong></p>' +
+      '<audio class="role-audio" controls preload="none">' + srcs + '</audio>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      '<button type="button" class="secondary replay-btn">重播</button></div>' +
+      '<p class="audio-error hidden audio-msg">語音無法載入，請稍後再試或回報主持人。</p>' +
+      '</div>';
+  }
+
+  // 綁定重播與載入失敗提示；不自動播放
+  function bindAudio(root) {
+    root.querySelectorAll('audio.role-audio').forEach(function (audio) {
+      var sources = audio.querySelectorAll('source');
+      var failed = 0;
+      sources.forEach(function (s) {
+        s.addEventListener('error', function () {
+          failed++;
+          if (failed >= sources.length) {
+            root.querySelector('.audio-msg').classList.remove('hidden');
+          }
+        });
+      });
+      var replay = root.querySelector('.replay-btn');
+      if (replay) {
+        replay.addEventListener('click', function () {
+          audio.currentTime = 0;
+          var p = audio.play();
+          if (p && p.catch) p.catch(function () {
+            root.querySelector('.audio-msg').classList.remove('hidden');
+          });
+        });
+      }
+    });
+  }
+
+  /* ---------- 導覽與通知 ---------- */
+
+  function renderNav() {
+    var nav = $('pageNav');
+    nav.innerHTML = PAGES.map(function (p) {
+      var isUnlocked = unlocked(p) && player.rendered[p.id];
+      var cls = [];
+      if (player.activePage === p.id) cls.push('active');
+      if (player.unseen[p.id]) cls.push('new');
+      return '<button type="button" data-goto="' + p.id + '" class="' + cls.join(' ') + '"' +
+        (isUnlocked ? '' : ' disabled') + '>' +
+        p.id + (isUnlocked ? '' : ' 🔒') + '</button>';
+    }).join('');
+  }
+
+  function notifyUnlock(prevStage) {
+    var newly = PAGES.filter(function (p) { return p.stage > prevStage && unlocked(p); });
+    if (!newly.length) return;
+    var target = newly[0].id;
+    $('unlockText').textContent = '新內容已解鎖：' + newly.map(function (p) { return p.id + ' ' + p.title; }).join('、');
+    $('unlockGo').onclick = function () { showPage(target); $('unlockNotice').classList.add('hidden'); };
+    $('unlockNotice').classList.remove('hidden');
+    newly.forEach(function (p) { player.unseen[p.id] = true; });
+    renderNav();
+  }
+
+  function showPage(id) {
+    player.activePage = id;
+    delete player.unseen[id];
+    document.querySelectorAll('.page-section').forEach(function (s) {
+      s.classList.toggle('active', s.id === 'page-' + id);
+    });
+    if (id === 'P07') refreshCompare();
+    renderNav();
+    window.scrollTo(0, 0);
+  }
+
+  $('pageNav').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-goto]');
+    if (btn && !btn.disabled) showPage(btn.getAttribute('data-goto'));
+  });
+
+  /* ---------- 回答暫存 ---------- */
+
+  function checkStorage() {
     try {
       var k = '__care_test__';
       localStorage.setItem(k, '1');
@@ -159,10 +387,55 @@
     }
   }
 
-  if (!storageAvailable()) {
+  function answerKey(field) {
+    return ['care', player.gameId, player.sessionId, player.roleId, field].join(':');
+  }
+
+  function readAnswer(field) {
+    if (!storageOK) return memStore[answerKey(field)] || '';
+    try { return localStorage.getItem(answerKey(field)) || ''; } catch (e) { return ''; }
+  }
+
+  function writeAnswer(field, value) {
+    if (!storageOK) { memStore[answerKey(field)] = value; return true; }
+    try { localStorage.setItem(answerKey(field), value); return true; } catch (e) { return false; }
+  }
+
+  function restoreAnswers(root) {
+    root.querySelectorAll('[data-field]').forEach(function (el) {
+      el.value = readAnswer(el.getAttribute('data-field'));
+    });
+  }
+
+  // 每次輸入都立即暫存，重新整理後可恢復
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.getAttribute || !el.getAttribute('data-field')) return;
+    var field = el.getAttribute('data-field');
+    var ok = writeAnswer(field, el.value);
+    var note = document.querySelector('[data-note="' + field + '"]');
+    if (note) {
+      note.textContent = ok
+        ? '已暫存於此裝置'
+        : '無法暫存，離開頁面後可能遺失，請先複製保存';
+      note.style.color = ok ? '' : 'var(--color-danger)';
+    }
+  });
+
+  function refreshCompare() {
+    var box = $('compareBox');
+    if (!box) return;
+    var d1 = readAnswer('e1-decision') || '（尚未填寫）';
+    var d2 = readAnswer('e2-decision') || '（尚未填寫）';
+    box.innerHTML = '<div class="compare"><strong>事件一的決定：</strong><br>' + esc(d1) + '</div>' +
+      '<div class="compare"><strong>事件二的決定：</strong><br>' + esc(d2) + '</div>' +
+      '<p class="field-hint">結局與你的選擇有什麼相同或不同？可以在 P08 寫下你的反思。</p>';
+  }
+
+  if (!storageOK) {
     var n = $('storageNotice');
     n.classList.remove('hidden');
-    n.textContent = '提醒：此瀏覽器無法暫存你的文字，離開頁面後可能遺失，請先複製保存。';
+    n.textContent = '提醒：此瀏覽器無法在本機保存你的文字，離開或重新整理後可能遺失，請先複製保存。';
   }
 
   /* ---------- 啟動 ---------- */

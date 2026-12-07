@@ -46,6 +46,38 @@ function expect(cond, msg) {
   if (!cond) errors.push(msg);
 }
 
+/**
+ * 把字串中的 {{路徑}} 替換為 story.json 的值。
+ * - 整段就是一個 {{路徑}}：回傳原始值（字串或陣列）。
+ * - 路徑找不到：記錄錯誤，避免簡報出現空白或 {{}} 字樣。
+ */
+function resolveTokens(text, story, where) {
+  if (typeof text !== 'string') return text;
+  const whole = text.match(/^\{\{([^}]+)\}\}$/);
+  const lookup = (p) => p.trim().split('.').reduce((o, k) => (o == null ? undefined : o[k]), story);
+
+  if (whole) {
+    const v = lookup(whole[1]);
+    if (v === undefined) {
+      errors.push(`簡報 ${where}：找不到資料欄位 ${whole[1]}`);
+      return '';
+    }
+    if (Array.isArray(v)) return v.map(String);
+    if (typeof v === 'string') return v;
+    errors.push(`簡報 ${where}：欄位 ${whole[1]} 不是文字或陣列`);
+    return '';
+  }
+
+  return text.replace(/\{\{([^}]+)\}\}/g, (_, p) => {
+    const v = lookup(p);
+    if (typeof v !== 'string') {
+      errors.push(`簡報 ${where}：欄位 ${p} 必須是文字（不可與其他文字混用陣列）`);
+      return '';
+    }
+    return v;
+  });
+}
+
 function main() {
   const config = readJson(path.relative(ROOT, CONFIG_PATH));
   if (!config) return finish();
@@ -99,6 +131,33 @@ function main() {
   }
   expect((story.hostPages || [])[0] && story.hostPages[0].stage === 0, '第一頁 stage 必須為 0。');
 
+  // ---- 主持人簡報（slides.json）----
+  const slidesDoc = readJson(`${dataDir}/slides.json`);
+  const hostSlides = [];
+  if (!slidesDoc || !Array.isArray(slidesDoc.slides)) {
+    errors.push('slides.json 必須包含 slides 陣列。');
+  } else {
+    expect(slidesDoc.slides.length === config.expectedHostPages,
+      `slides.json 必須為 ${config.expectedHostPages} 頁，目前為 ${slidesDoc.slides.length} 頁。`);
+    slidesDoc.slides.forEach((slide, i) => {
+      const hp = (story.hostPages || [])[i];
+      expect(hp && hp.id === slide.id, `slides.json 第 ${i + 1} 頁（${slide.id}）與 story.json 的頁面順序不一致。`);
+      const sections = (slide.sections || []).map((sec) => {
+        const paragraphs = [];
+        for (const raw of sec.body || []) {
+          const resolved = resolveTokens(raw, story, `${slide.id} ${raw}`);
+          if (Array.isArray(resolved)) paragraphs.push(...resolved);
+          else paragraphs.push(resolved);
+        }
+        return {
+          heading: resolveTokens(sec.heading || '', story, `${slide.id} 標題`),
+          paragraphs,
+        };
+      });
+      hostSlides.push({ id: slide.id, title: slide.title, type: slide.type || 'text', sections });
+    });
+  }
+
   // ---- 素材驗證 ----
   const resolveAsset = (rel) => ({
     local: rel,
@@ -149,6 +208,7 @@ function main() {
   const storyData = {
     gameId: story.gameId,
     title: story.title,
+    theme: story.theme,
     intro: story.intro,
     warmup: story.warmup,
     scripture: story.scripture,
@@ -172,7 +232,8 @@ function main() {
 
   const storyGs =
     header('劇情與角色資料（伺服器端）') +
-    `var STORY_DATA = ${JSON.stringify(storyData, null, 2)};\n`;
+    `var STORY_DATA = ${JSON.stringify(storyData, null, 2)};\n` +
+    `var HOST_SLIDES = ${JSON.stringify(hostSlides, null, 2)};\n`;
 
   const assetGs =
     header('素材網址設定') +

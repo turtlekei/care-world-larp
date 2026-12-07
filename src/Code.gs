@@ -14,8 +14,19 @@ function doGet(e) {
 
   if (params.page === 'host') {
     return renderTemplate_('Host', {
+      storyTitle: STORY_DATA.title,
       hostPages: STORY_DATA.hostPages,
-      storyTitle: STORY_DATA.title
+      slides: HOST_SLIDES,
+      // QR Code 必須指向實際部署的網址，由 GAS 提供，不寫死假網址
+      webAppUrl: ScriptApp.getService().getUrl(),
+      roles: STORY_DATA.roles.map(function (r) {
+        return {
+          roleId: r.roleId,
+          name: r.name,
+          identity: r.identity,
+          portrait: ASSET_MAP.roles[r.roleId].portrait.url
+        };
+      })
     });
   }
 

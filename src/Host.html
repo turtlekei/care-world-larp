@@ -5,11 +5,12 @@
   <title><?!= pageData.storyTitle ?></title>
   <?!= include('Theme') ?>
   <?!= include('Styles') ?>
+  <?!= include('QrLib') ?>
 </head>
 <body>
   <!-- 登入畫面 -->
   <section id="login" class="host-stage">
-    <div class="card" style="max-width:420px;width:100%">
+    <div class="card login-card">
       <h2>主持人登入</h2>
       <p>請輸入主持人 PIN。</p>
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
@@ -18,35 +19,36 @@
     </div>
   </section>
 
-  <!-- 主持人簡報（Phase 02 骨架；完整 14 頁於 Phase 03 完成） -->
+  <!-- 主持人簡報 -->
   <section id="deck" class="host-shell hidden">
-    <div class="host-stage">
-      <div class="wrap" style="text-align:center;width:100%">
-        <p id="pageCounter" style="font-size:18px"></p>
-        <h1 id="pageTitle"></h1>
-        <p id="pageId" style="font-size:18px"></p>
+    <div id="slide" class="host-stage">
+      <div class="slide-inner">
+        <p id="pageCounter" class="slide-counter"></p>
+        <h1 id="slideTitle" class="slide-title"></h1>
+        <div id="slideBody"></div>
+        <div id="rolesPanel" class="roles-panel hidden"></div>
       </div>
     </div>
 
     <div class="host-controls">
-      <div>
+      <div class="control-group">
         <button id="prevBtn" class="secondary" onclick="goPrev()">上一頁</button>
         <button id="nextBtn" onclick="goNext()">下一頁</button>
         <button class="secondary" onclick="toggleFullscreen()">全螢幕</button>
       </div>
-      <div>
+      <div class="control-group">
         <span id="syncStatus" class="status pending">尚未同步</span>
-        <span id="stageLabel" class="status"></span>
+        <span id="stageLabel" class="status">玩家階段：—</span>
         <button id="retryBtn" class="secondary hidden" onclick="syncStage(true)">重試同步</button>
       </div>
-      <div>
+      <div class="control-group">
         <button class="danger" onclick="confirmReset()">重置遊戲</button>
       </div>
     </div>
   </section>
 
   <script>
-    // 主持人頁面資料（由伺服器注入，僅含主持人流程）
+    // 主持人頁面資料（由伺服器注入；不含玩家的回答）
     var PAGE_DATA = <?!= JSON.stringify(pageData).replace(/</g, '\\u003c') ?>;
   </script>
   <?!= include('HostScript') ?>

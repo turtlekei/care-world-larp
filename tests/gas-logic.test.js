@@ -249,3 +249,33 @@ test('音訊為陣列格式，且每個來源都有 type', () => {
   assert.ok(Array.isArray(c.audio) && c.audio.length >= 1);
   for (const a of c.audio) assert.ok(a.type, '音訊來源需有 type');
 });
+
+/* ------------------------------------------------------------------
+ * 主持人簡報（data/slides.json → HOST_SLIDES）
+ * ------------------------------------------------------------------ */
+
+test('簡報：14 頁，頁碼與 hostPages 一致，且所有 {{欄位}} 都已替換', () => {
+  const g = loadGas();
+  const slides = plain(g.sandbox.HOST_SLIDES);
+  const hostPages = plain(g.sandbox.STORY_DATA).hostPages;
+  assert.equal(slides.length, 14);
+  slides.forEach((s, i) => assert.equal(s.id, hostPages[i].id, `第 ${i + 1} 頁頁碼`));
+  const text = JSON.stringify(slides);
+  assert.ok(!text.includes('{{'), '不可殘留未替換的欄位');
+  assert.ok(!text.includes('進入本頁'), '主持人備註不可投影給玩家');
+});
+
+test('簡報：H06 為角色分配頁，H01 含主題', () => {
+  const g = loadGas();
+  const slides = plain(g.sandbox.HOST_SLIDES);
+  assert.equal(slides[5].type, 'roles');
+  assert.ok(JSON.stringify(slides[0]).includes(plain(g.sandbox.STORY_DATA).theme));
+});
+
+test('簡報：事件一與事件二的標題與內容都出現在正確頁面', () => {
+  const g = loadGas();
+  const story = plain(g.sandbox.STORY_DATA);
+  const slides = plain(g.sandbox.HOST_SLIDES);
+  assert.ok(JSON.stringify(slides[7]).includes(story.events[0].title));
+  assert.ok(JSON.stringify(slides[9]).includes(story.events[1].title));
+});

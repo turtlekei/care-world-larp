@@ -1,35 +1,35 @@
 <script>
 /**
- * HostScript.html：主持人頁面邏輯（Phase 02 骨架）
+ * HostScript.html：主持人簡報與同步控制
  *
  * 原則：
- * - 「同步成功」只在伺服器回傳 ok:true 時顯示；失敗顯示錯誤並提供重試。
+ * - 「同步成功」只在伺服器回傳 ok:true 時顯示；失敗顯示錯誤並可重試。
  * - 簡報頁數（index）與玩家解鎖階段（serverStage）分開管理。
- * - 回到前一頁不會降低玩家解鎖階段（伺服器也會拒絕降級）。
+ * - 回到前一頁不會降低玩家階段（伺服器也會拒絕降級）。
  */
 (function () {
   var TOKEN_KEY = 'care-host-token';
-  var TOKEN_EXPIRES_KEY = 'care-host-token-exp';
-
-  var state = {
-    token: null,
-    index: 0,
-    serverStage: null,
-    syncing: false
-  };
+  var TOKEN_EXP_KEY = 'care-host-token-exp';
 
   var pages = PAGE_DATA.hostPages;
+  var slides = PAGE_DATA.slides;
 
-  /* ---------- 工具 ---------- */
+  var state = { token: null, index: 0, serverStage: null, syncing: false };
 
   function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
 
   function setStatus(el, kind, text) {
     el.className = 'status ' + kind;
     el.textContent = text;
   }
 
-  // 以 google.script.run 呼叫後端；成功與失敗都必須有明確回呼
+  // 呼叫後端：成功與失敗都必須有明確回呼
   function call(fnName, args, onOk, onFail) {
     var runner = google.script.run
       .withSuccessHandler(function (res) {
@@ -42,17 +42,20 @@
     runner[fnName].apply(runner, args || []);
   }
 
+  /* ---------- 憑證（僅保存於本分頁的 sessionStorage） ---------- */
+
   function saveToken(token, expiresInSec) {
     try {
       sessionStorage.setItem(TOKEN_KEY, token);
-      sessionStorage.setItem(TOKEN_EXPIRES_KEY, String(Date.now() + expiresInSec * 1000));
-    } catch (e) { /* 無法儲存時，本次頁面內仍可使用記憶體中的 token */ }
+      sessionStorage.setItem(TOKEN_EXP_KEY, String(Date.now() + expiresInSec * 1000));
+    } catch (e) { /* 無法儲存時，本頁仍可使用記憶體中的 token */ }
   }
 
   function loadToken() {
     try {
-      var exp = Number(sessionStorage.getItem(TOKEN_EXPIRES_KEY) || 0);
-      if (Date.now() < exp) return sessionStorage.getItem(TOKEN_KEY);
+      if (Date.now() < Number(sessionStorage.getItem(TOKEN_EXP_KEY) || 0)) {
+        return sessionStorage.getItem(TOKEN_KEY);
+      }
     } catch (e) { /* ignore */ }
     return null;
   }
@@ -60,13 +63,12 @@
   /* ---------- 登入 ---------- */
 
   window.hostLogin = function () {
-    var pin = $('pin').value;
     var btn = $('loginBtn');
     btn.disabled = true;
     setStatus($('loginStatus'), 'pending', '驗證中…');
     $('loginStatus').classList.remove('hidden');
 
-    call('authenticateHost', [pin], function (res) {
+    call('authenticateHost', [$('pin').value], function (res) {
       btn.disabled = false;
       state.token = res.token;
       saveToken(res.token, res.expiresInSec);
@@ -84,41 +86,90 @@
     syncStage(false);
   }
 
-  /* ---------- 簡報 ---------- */
+  /* ---------- 簡報渲染 ---------- */
 
   function render() {
-    var p = pages[state.index];
-    $('pageCounter').textContent = (state.index + 1) + ' / ' + pages.length;
-    $('pageTitle').textContent = p.title;
-    $('pageId').textContent = p.id;
+    var hp = pages[state.index];
+    var slide = slides[state.index];
+
+    $('pageCounter').textContent = (state.index + 1) + ' / ' + pages.length + '　' + hp.id;
+    $('slideTitle').textContent = slide.title;
+
+    var html = '';
+    slide.sections.forEach(function (sec) {
+      if (sec.heading) html += '<h2 class="slide-heading">' + esc(sec.heading) + '</h2>';
+      if (slide.type === 'cover') {
+        html += sec.paragraphs.map(function (p) {
+          return '<p class="cover-line">' + esc(p) + '</p>';
+        }).join('');
+      } else {
+        html += '<ul class="slide-list">' + sec.paragraphs.map(function (p) {
+          return '<li>' + esc(p) + '</li>';
+        }).join('') + '</ul>';
+      }
+    });
+    $('slideBody').innerHTML = html;
+    $('slideBody').className = slide.type === 'cover' ? 'cover-body' : '';
+
+    if (slide.type === 'roles') {
+      $('rolesPanel').classList.remove('hidden');
+      renderRoles();
+    } else {
+      $('rolesPanel').classList.add('hidden');
+      $('rolesPanel').innerHTML = '';
+    }
+
     $('prevBtn').disabled = state.index === 0;
     $('nextBtn').disabled = state.index === pages.length - 1;
     $('stageLabel').textContent = '玩家階段：' + (state.serverStage === null ? '—' : state.serverStage);
   }
 
+  // H06：角色立繪與 QR Code（由伺服器的部署網址產生）
+  function renderRoles() {
+    var base = PAGE_DATA.webAppUrl;
+    var panel = $('rolesPanel');
+    if (!base) {
+      panel.innerHTML = '<p class="status error">無法取得網站網址，QR Code 暫時無法產生。請重新整理頁面。</p>';
+      return;
+    }
+    panel.innerHTML = PAGE_DATA.roles.map(function (r) {
+      var url = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'role=' + encodeURIComponent(r.roleId);
+      var qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      return '<div class="role-card">' +
+        '<img class="role-portrait" alt="' + esc(r.name) + '" src="' + esc(r.portrait) + '">' +
+        '<div class="role-name">' + esc(r.roleId) + '｜' + esc(r.name) + '</div>' +
+        '<div class="role-identity">' + esc(r.identity) + '</div>' +
+        '<div class="qr-box">' + qr.createImgTag(4, 8) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
   window.goPrev = function () {
     if (state.index > 0) { state.index--; render(); syncStage(false); }
   };
-
   window.goNext = function () {
     if (state.index < pages.length - 1) { state.index++; render(); syncStage(false); }
   };
 
-  // 依目前頁面所需階段推進；只會增加，不會因回到前頁而鎖回
+  /* ---------- 階段同步 ---------- */
+
+  // 依目前頁面所需階段推進；只增不減，回上一頁不會鎖回
   function syncStage(manualRetry) {
     if (state.syncing) return;
     var needed = pages[state.index].stage;
+
     if (state.serverStage !== null && needed <= state.serverStage) {
       setStatus($('syncStatus'), 'ok', '同步成功');
       $('retryBtn').classList.add('hidden');
       return;
     }
+
+    if (!state.token) state.token = loadToken();
     if (!state.token) {
-      state.token = loadToken();
-      if (!state.token) {
-        setStatus($('syncStatus'), 'error', '登入已過期，請重新整理頁面登入');
-        return;
-      }
+      setStatus($('syncStatus'), 'error', '登入已過期，請重新整理頁面並登入');
+      return;
     }
 
     state.syncing = true;
@@ -145,22 +196,28 @@
   window.confirmReset = function () {
     if (!window.confirm('確定要重置遊戲嗎？所有玩家將回到等待狀態，並進入新場次。')) return;
     if (!state.token) state.token = loadToken();
-    if (!state.token) { setStatus($('syncStatus'), 'error', '登入已過期，請重新登入'); return; }
-
+    if (!state.token) {
+      setStatus($('syncStatus'), 'error', '登入已過期，請重新整理頁面並登入');
+      return;
+    }
     setStatus($('syncStatus'), 'pending', '重置中…');
     call('resetGame', [state.token], function (res) {
       state.serverStage = res.stage;
       state.index = 0;
-      setStatus($('syncStatus'), 'ok', '已重置，新場次已建立');
       render();
+      setStatus($('syncStatus'), 'ok', '已重置，新場次已建立');
     }, function (err) {
       setStatus($('syncStatus'), 'error', '重置失敗：' + (err.message || '未知錯誤'));
+      if (err.error === 'UNAUTHORIZED') state.token = null;
     });
   };
 
   window.toggleFullscreen = function () {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
-    else document.exitFullscreen && document.exitFullscreen();
+    if (!document.fullscreenElement) {
+      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
   };
 
   /* ---------- 鍵盤 ---------- */
@@ -171,7 +228,7 @@
     if (e.key === 'ArrowLeft') goPrev();
   });
 
-  /* ---------- 啟動：若憑證仍有效則直接進入 ---------- */
+  /* ---------- 啟動 ---------- */
 
   if (loadToken()) {
     state.token = loadToken();

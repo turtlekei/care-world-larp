@@ -19,3 +19,6 @@ npm-debug.log*
 # 本機暫存
 scratch/
 *.tmp
+
+# clasp 專案綁定（含你的 Apps Script ID，不公開）
+.clasp.json
