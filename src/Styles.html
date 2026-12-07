@@ -163,17 +163,16 @@
   .unlock-notice button { background: var(--color-white); color: var(--color-forest); min-height: 36px; padding: 6px 12px; }
 
   .page-nav {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: var(--space-1);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr); /* 固定三欄，不橫向捲動、不被切掉 */
+    gap: 8px;
     margin-bottom: var(--space-2);
   }
   .page-nav button {
-    flex: 0 0 auto;
-    min-height: 40px;
-    padding: 6px 12px;
-    font-size: 14px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 15px;
     background: var(--color-white);
     color: var(--color-forest);
     border: 1px solid var(--color-sage);

@@ -19,16 +19,17 @@
   var BACKOFF_MAX_MS = 30000;
 
   // 頁面與解鎖階段（對應 docs/ARCHITECTURE.md）
+  // label：導覽列顯示的短標題；數字前綴為開放的階段（同階段的頁面共用數字）
   var PAGES = [
-    { id: 'P01', title: '角色封面', stage: 0 },
-    { id: 'P02', title: '生命閱歷', stage: 1 },
-    { id: 'P03', title: '事件一', stage: 2 },
-    { id: 'P04', title: '我的選擇一', stage: 2 },
-    { id: 'P05', title: '事件二', stage: 3 },
-    { id: 'P06', title: '我的選擇二', stage: 3 },
-    { id: 'P07', title: '故事結局', stage: 4 },
-    { id: 'P08', title: '冰山反思', stage: 5 },
-    { id: 'P09', title: '我的禱告', stage: 5 }
+    { id: 'P01', title: '角色封面', label: '封面', stage: 0 },
+    { id: 'P02', title: '生命閱歷', label: '1 閱歷', stage: 1 },
+    { id: 'P03', title: '事件一', label: '2 事件一', stage: 2 },
+    { id: 'P04', title: '我的選擇一', label: '2 選擇一', stage: 2 },
+    { id: 'P05', title: '事件二', label: '3 事件二', stage: 3 },
+    { id: 'P06', title: '我的選擇二', label: '3 選擇二', stage: 3 },
+    { id: 'P07', title: '故事結局', label: '4 結局', stage: 4 },
+    { id: 'P08', title: '冰山反思', label: '5 反思', stage: 5 },
+    { id: 'P09', title: '我的禱告', label: '5 禱告', stage: 5 }
   ];
 
   var ICEBERG_FIELDS = [
@@ -343,7 +344,7 @@
       if (player.unseen[p.id]) cls.push('new');
       return '<button type="button" data-goto="' + p.id + '" class="' + cls.join(' ') + '"' +
         (isUnlocked ? '' : ' disabled') + '>' +
-        p.id + (isUnlocked ? '' : ' 🔒') + '</button>';
+        esc(p.label) + (isUnlocked ? '' : ' 🔒') + '</button>';
     }).join('');
   }
 

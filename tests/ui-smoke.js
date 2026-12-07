@@ -224,7 +224,7 @@ function makeVisible(window) {
   // walk to H06 (index 5)
   for (let i = 0; i < 5; i++) { hw.goNext(); await wait(60); }
   await wait(200);
-  check('H06 roles page: counter shows H06', hd.getElementById('pageCounter').textContent.includes('H06'));
+  check('H06 roles page: counter shows 6 / 14', hd.getElementById('pageCounter').textContent === '6 / 14');
   const qrs = hd.querySelectorAll('#rolesPanel .qr-box img');
   check('H06 shows 4 QR codes', qrs.length === 4, 'got ' + qrs.length);
   check('H06 roles list shows four names', ['林小禾', '周小川', '許小晴', '陳小山'].every((n) => hd.getElementById('rolesPanel').textContent.includes(n)));
