@@ -7,11 +7,16 @@
   html, body {
     margin: 0;
     padding: 0;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden; /* 禁止橫向平移（手機上會造成整頁左右晃動） */
     background: var(--color-cream);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
   }
+
+  img { max-width: 100%; height: auto; }
 
   h1, h2, h3 {
     font-family: var(--font-serif);
@@ -133,8 +138,10 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-2);
-    padding: var(--space-1) var(--space-2);
+    width: 100%;          /* 不使用負外距，避免橫向溢出 */
+    margin: 0 0 var(--space-2);
+    padding: var(--space-1) max(var(--space-2), calc((100% - 560px) / 2 + var(--space-2)));
+    box-sizing: border-box;
     background: var(--color-forest);
     color: var(--color-cream);
     font-size: 14px;
