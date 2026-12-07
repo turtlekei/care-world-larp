@@ -74,7 +74,22 @@
 
   /* ================= 主持人（16:9 投影） ================= */
 
-  .host-shell { min-height: 100vh; display: flex; flex-direction: column; }
+  .host-shell { min-height: 100vh; display: flex; flex-direction: column; position: relative; }
+  /* 右上角進度點：5 個點對應階段 1～5；遊戲開始前全部為橘色 */
+  .progress-dots {
+    position: absolute;
+    top: 24px;
+    right: 32px;
+    display: flex;
+    gap: 12px;
+  }
+  .progress-dots span {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--color-progress-wait);
+  }
+  .progress-dots span.on { background: var(--color-progress-active); }
   .host-stage {
     flex: 1;
     display: flex;

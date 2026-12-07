@@ -122,6 +122,17 @@
     $('prevBtn').disabled = state.index === 0;
     $('nextBtn').disabled = state.index === pages.length - 1;
     $('stageLabel').textContent = '玩家階段：' + (state.serverStage === null ? '—' : state.serverStage);
+    renderDots();
+  }
+
+  // 右上角 5 個點對應階段 1～5：遊戲開始前（階段 0）全部橘色，開放後紅色
+  function renderDots() {
+    var s = state.serverStage || 0;
+    var html = '';
+    for (var i = 1; i <= 5; i++) {
+      html += '<span class="' + (i <= s ? 'on' : '') + '" title="階段 ' + i + '"></span>';
+    }
+    $('progressDots').innerHTML = html;
   }
 
   // H06：角色立繪與 QR Code（由伺服器的部署網址產生）
