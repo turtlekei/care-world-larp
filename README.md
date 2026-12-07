@@ -14,6 +14,7 @@
 | [docs/WBS.md](docs/WBS.md) | 工作分解與各階段進度 |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 部署步驟（尚未執行） |
 | [docs/TEST-CASES.md](docs/TEST-CASES.md) | 測試案例與驗收紀錄 |
+| [docs/MATERIAL-SPEC.md](docs/MATERIAL-SPEC.md) | 正式素材規格（圖片、語音、文字上限） |
 | [docs/CONTENT-REPLACEMENT.md](docs/CONTENT-REPLACEMENT.md) | 正式素材替換指南 |
 
 ## 專案結構
