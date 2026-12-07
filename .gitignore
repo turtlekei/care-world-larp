@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# clasp / Google 登入憑證（絕對不可提交）
+.clasprc.json
+clasp-credentials*.json
+
+# 機密與環境設定
+.env
+.env.*
+*.secret
+secrets.*
+host-pin*
+
+# Node.js 開發工具
+node_modules/
+npm-debug.log*
+
+# 本機暫存
+scratch/
+*.tmp
