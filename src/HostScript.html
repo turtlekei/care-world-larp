@@ -1,0 +1,181 @@
+<script>
+/**
+ * HostScript.html：主持人頁面邏輯（Phase 02 骨架）
+ *
+ * 原則：
+ * - 「同步成功」只在伺服器回傳 ok:true 時顯示；失敗顯示錯誤並提供重試。
+ * - 簡報頁數（index）與玩家解鎖階段（serverStage）分開管理。
+ * - 回到前一頁不會降低玩家解鎖階段（伺服器也會拒絕降級）。
+ */
+(function () {
+  var TOKEN_KEY = 'care-host-token';
+  var TOKEN_EXPIRES_KEY = 'care-host-token-exp';
+
+  var state = {
+    token: null,
+    index: 0,
+    serverStage: null,
+    syncing: false
+  };
+
+  var pages = PAGE_DATA.hostPages;
+
+  /* ---------- 工具 ---------- */
+
+  function $(id) { return document.getElementById(id); }
+
+  function setStatus(el, kind, text) {
+    el.className = 'status ' + kind;
+    el.textContent = text;
+  }
+
+  // 以 google.script.run 呼叫後端；成功與失敗都必須有明確回呼
+  function call(fnName, args, onOk, onFail) {
+    var runner = google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.ok) onOk(res);
+        else onFail(res || { message: '後端沒有回傳結果' });
+      })
+      .withFailureHandler(function (err) {
+        onFail({ message: '連線或伺服器錯誤：' + (err && err.message ? err.message : err) });
+      });
+    runner[fnName].apply(runner, args || []);
+  }
+
+  function saveToken(token, expiresInSec) {
+    try {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.setItem(TOKEN_EXPIRES_KEY, String(Date.now() + expiresInSec * 1000));
+    } catch (e) { /* 無法儲存時，本次頁面內仍可使用記憶體中的 token */ }
+  }
+
+  function loadToken() {
+    try {
+      var exp = Number(sessionStorage.getItem(TOKEN_EXPIRES_KEY) || 0);
+      if (Date.now() < exp) return sessionStorage.getItem(TOKEN_KEY);
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  /* ---------- 登入 ---------- */
+
+  window.hostLogin = function () {
+    var pin = $('pin').value;
+    var btn = $('loginBtn');
+    btn.disabled = true;
+    setStatus($('loginStatus'), 'pending', '驗證中…');
+    $('loginStatus').classList.remove('hidden');
+
+    call('authenticateHost', [pin], function (res) {
+      btn.disabled = false;
+      state.token = res.token;
+      saveToken(res.token, res.expiresInSec);
+      showDeck();
+    }, function (err) {
+      btn.disabled = false;
+      setStatus($('loginStatus'), 'error', err.message || '登入失敗');
+    });
+  };
+
+  function showDeck() {
+    $('login').classList.add('hidden');
+    $('deck').classList.remove('hidden');
+    render();
+    syncStage(false);
+  }
+
+  /* ---------- 簡報 ---------- */
+
+  function render() {
+    var p = pages[state.index];
+    $('pageCounter').textContent = (state.index + 1) + ' / ' + pages.length;
+    $('pageTitle').textContent = p.title;
+    $('pageId').textContent = p.id;
+    $('prevBtn').disabled = state.index === 0;
+    $('nextBtn').disabled = state.index === pages.length - 1;
+    $('stageLabel').textContent = '玩家階段：' + (state.serverStage === null ? '—' : state.serverStage);
+  }
+
+  window.goPrev = function () {
+    if (state.index > 0) { state.index--; render(); syncStage(false); }
+  };
+
+  window.goNext = function () {
+    if (state.index < pages.length - 1) { state.index++; render(); syncStage(false); }
+  };
+
+  // 依目前頁面所需階段推進；只會增加，不會因回到前頁而鎖回
+  function syncStage(manualRetry) {
+    if (state.syncing) return;
+    var needed = pages[state.index].stage;
+    if (state.serverStage !== null && needed <= state.serverStage) {
+      setStatus($('syncStatus'), 'ok', '同步成功');
+      $('retryBtn').classList.add('hidden');
+      return;
+    }
+    if (!state.token) {
+      state.token = loadToken();
+      if (!state.token) {
+        setStatus($('syncStatus'), 'error', '登入已過期，請重新整理頁面登入');
+        return;
+      }
+    }
+
+    state.syncing = true;
+    setStatus($('syncStatus'), 'pending', '同步中…');
+    $('retryBtn').classList.add('hidden');
+
+    call('advanceStage', [needed, state.token], function (res) {
+      state.syncing = false;
+      state.serverStage = res.stage;
+      setStatus($('syncStatus'), 'ok', '同步成功');
+      $('retryBtn').classList.add('hidden');
+      render();
+    }, function (err) {
+      state.syncing = false;
+      setStatus($('syncStatus'), 'error', '同步失敗：' + (err.message || '未知錯誤'));
+      $('retryBtn').classList.remove('hidden');
+      if (err.error === 'UNAUTHORIZED') state.token = null;
+    });
+  }
+  window.syncStage = syncStage;
+
+  /* ---------- 重置 ---------- */
+
+  window.confirmReset = function () {
+    if (!window.confirm('確定要重置遊戲嗎？所有玩家將回到等待狀態，並進入新場次。')) return;
+    if (!state.token) state.token = loadToken();
+    if (!state.token) { setStatus($('syncStatus'), 'error', '登入已過期，請重新登入'); return; }
+
+    setStatus($('syncStatus'), 'pending', '重置中…');
+    call('resetGame', [state.token], function (res) {
+      state.serverStage = res.stage;
+      state.index = 0;
+      setStatus($('syncStatus'), 'ok', '已重置，新場次已建立');
+      render();
+    }, function (err) {
+      setStatus($('syncStatus'), 'error', '重置失敗：' + (err.message || '未知錯誤'));
+    });
+  };
+
+  window.toggleFullscreen = function () {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    else document.exitFullscreen && document.exitFullscreen();
+  };
+
+  /* ---------- 鍵盤 ---------- */
+
+  document.addEventListener('keydown', function (e) {
+    if ($('deck').classList.contains('hidden')) return;
+    if (e.key === 'ArrowRight') goNext();
+    if (e.key === 'ArrowLeft') goPrev();
+  });
+
+  /* ---------- 啟動：若憑證仍有效則直接進入 ---------- */
+
+  if (loadToken()) {
+    state.token = loadToken();
+    showDeck();
+  }
+})();
+</script>

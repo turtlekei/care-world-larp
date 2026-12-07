@@ -1,0 +1,172 @@
+<script>
+/**
+ * PlayerScript.html：玩家頁面同步邏輯（Phase 02 骨架）
+ *
+ * 同步原則：
+ * - 每約 5 秒查詢一次階段；上一輪完成後才排下一輪，避免請求堆疊。
+ * - 階段或場次有變化時才取得角色內容。
+ * - 手機回到前景（visibilitychange）時立即同步。
+ * - 暫時斷線時保留已載入的內容，並顯示離線提示。
+ * - 回答暫存的 key 含 gameId、sessionId、roleId，避免不同場次或角色互相覆蓋。
+ */
+(function () {
+  var POLL_MS = 5000;
+  var BACKOFF_MAX_MS = 30000;
+
+  var player = {
+    roleId: INITIAL_ROLE,
+    gameId: null,
+    sessionId: null,
+    stage: null,
+    content: null,
+    inFlight: false,
+    timer: null,
+    failures: 0
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function call(fnName, args, onOk, onFail) {
+    var runner = google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.ok) onOk(res);
+        else onFail(res || {});
+      })
+      .withFailureHandler(function (err) {
+        onFail({ message: err && err.message ? err.message : String(err) });
+      });
+    runner[fnName].apply(runner, args || []);
+  }
+
+  /* ---------- 輪詢 ---------- */
+
+  function schedule(ms) {
+    if (player.timer) clearTimeout(player.timer);
+    player.timer = setTimeout(poll, ms);
+  }
+
+  function poll() {
+    if (player.timer) { clearTimeout(player.timer); player.timer = null; }
+    if (player.inFlight) return; // 不堆疊請求
+    player.inFlight = true;
+
+    call('getGameState', [], function (state) {
+      player.inFlight = false;
+      player.failures = 0;
+      setOnline();
+
+      var changed = state.stage !== player.stage || state.sessionId !== player.sessionId;
+      if (changed) {
+        loadContent();
+      } else {
+        schedule(POLL_MS);
+      }
+    }, function (err) {
+      player.inFlight = false;
+      player.failures++;
+      setOffline(err);
+      var backoff = Math.min(POLL_MS * Math.pow(2, player.failures - 1), BACKOFF_MAX_MS);
+      schedule(backoff);
+    });
+  }
+
+  function loadContent() {
+    player.inFlight = true;
+    call('getRoleContent', [player.roleId], function (res) {
+      player.inFlight = false;
+      player.failures = 0;
+      setOnline();
+      player.gameId = res.gameId;
+      player.sessionId = res.sessionId;
+      player.stage = res.stage;
+      player.content = res.content;
+      render();
+      schedule(POLL_MS);
+    }, function (err) {
+      player.inFlight = false;
+      player.failures++;
+      setOffline(err);
+      schedule(Math.min(POLL_MS * Math.pow(2, player.failures - 1), BACKOFF_MAX_MS));
+    });
+  }
+
+  // 手機切回前景：立即同步一次
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') poll();
+  });
+
+  /* ---------- 顯示 ---------- */
+
+  function setOnline() {
+    var b = $('banner');
+    b.classList.remove('offline');
+    b.textContent = '已同步';
+  }
+
+  function setOffline(err) {
+    var b = $('banner');
+    b.classList.add('offline');
+    b.textContent = '連線中斷，正在重新連線…（已載入的內容仍可閱讀）';
+  }
+
+  function render() {
+    var c = player.content;
+    if (!c) return;
+
+    $('cover').classList.remove('hidden');
+    $('portrait').src = c.portrait || '';
+    $('portrait').alt = c.name;
+    $('roleName').textContent = c.name;
+    $('roleMeta').textContent = c.age + ' 歲 ｜ ' + c.identity;
+
+    if (player.stage === 0) {
+      $('waiting').classList.remove('hidden');
+      $('content').classList.add('hidden');
+    } else {
+      $('waiting').classList.add('hidden');
+      $('content').classList.remove('hidden');
+      // Phase 03 會完成完整頁面；此處先顯示目前已解鎖的段落名稱
+      $('content').innerHTML = '<div class="card"><h3>目前階段：' + player.stage +
+        '</h3><p>已解鎖內容：' + unlockedSections(c).join('、') + '</p></div>';
+    }
+  }
+
+  function unlockedSections(c) {
+    var names = [];
+    if (c.biography) names.push('人物生命閱歷');
+    if (c.event01) names.push('事件一');
+    if (c.event02) names.push('事件二');
+    if (c.ending) names.push('故事結局');
+    if (c.reflection) names.push('冰山反思與禱告');
+    return names.length ? names : ['（尚無）'];
+  }
+
+  /* ---------- 回答暫存（key 規則） ---------- */
+
+  // 之後 Phase 03 會用於思考與選擇欄位；此處先提供規則與可用性偵測
+  window.answerKey = function (gameId, sessionId, roleId, field) {
+    return ['care', gameId, sessionId, roleId, field].join(':');
+  };
+
+  function storageAvailable() {
+    try {
+      var k = '__care_test__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  if (!storageAvailable()) {
+    var n = $('storageNotice');
+    n.classList.remove('hidden');
+    n.textContent = '提醒：此瀏覽器無法暫存你的文字，離開頁面後可能遺失，請先複製保存。';
+  }
+
+  /* ---------- 啟動 ---------- */
+
+  poll();
+})();
+</script>

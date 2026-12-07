@@ -1,0 +1,11 @@
+{
+  "_comment": "建置設定。mediaBaseUrl 為素材的 HTTPS 根網址（結尾需有 /）。目前為空，部署素材託管後再填入。",
+  "mediaBaseUrl": "",
+  "dataDir": "data",
+  "assetRootDir": ".",
+  "outputDir": "src",
+  "expectedRoleIds": ["A", "B", "C", "D"],
+  "expectedEventIds": ["01", "02"],
+  "expectedHostPages": 14,
+  "biographyCount": 5
+}

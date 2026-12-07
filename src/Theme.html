@@ -1,0 +1,38 @@
+<!--
+  Theme.html：暫定 VI。所有色彩、字型、間距都集中在這裡。
+  其他頁面一律使用 var(--xxx)，不可重複寫死色值。
+  正式 VI 確定後，只需修改這個檔案。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap">
+<style>
+  :root {
+    /* 暫定色彩（可替換） */
+    --color-forest: #293E36;   /* 森林綠：主要深色、標題 */
+    --color-sage:   #829D89;   /* 鼠尾草綠：次要、按鈕輔助 */
+    --color-cream:  #F0ECE2;   /* 暖米白：背景 */
+    --color-earth:  #B39262;   /* 土地棕：強調、邊線 */
+    --color-ink:    #444842;   /* 墨灰：內文 */
+    --color-white:  #FFFFFF;
+    --color-danger: #8A3B32;   /* 錯誤提示（暫定，與 VI 協調） */
+    --color-ok:     #3E6B4F;   /* 成功提示（暫定） */
+
+    /* 字型 */
+    --font-serif: "Noto Serif TC", "Songti TC", "STSong", serif;
+    --font-sans:  "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+
+    /* 字級：主持人（投影）與玩家（手機）分開 */
+    --size-host-title: 64px;
+    --size-host-body: 32px;
+    --size-player-title: 26px;
+    --size-player-body: 17px;
+
+    /* 間距與形狀 */
+    --space-1: 8px;
+    --space-2: 16px;
+    --space-3: 24px;
+    --space-4: 40px;
+    --radius: 12px;
+    --shadow: 0 2px 10px rgba(41, 62, 54, 0.12);
+  }
+</style>

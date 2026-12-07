@@ -4,23 +4,27 @@
   "roles": {
     "A": {
       "portrait": "assets/images/role-a.png",
-      "audio": "assets/audio/role-a.wav",
-      "mimeType": "audio/wav"
+      "audio": [
+        { "src": "assets/audio/role-a.wav", "type": "audio/wav" }
+      ]
     },
     "B": {
       "portrait": "assets/images/role-b.png",
-      "audio": "assets/audio/role-b.wav",
-      "mimeType": "audio/wav"
+      "audio": [
+        { "src": "assets/audio/role-b.wav", "type": "audio/wav" }
+      ]
     },
     "C": {
       "portrait": "assets/images/role-c.png",
-      "audio": "assets/audio/role-c.wav",
-      "mimeType": "audio/wav"
+      "audio": [
+        { "src": "assets/audio/role-c.wav", "type": "audio/wav" }
+      ]
     },
     "D": {
       "portrait": "assets/images/role-d.png",
-      "audio": "assets/audio/role-d.wav",
-      "mimeType": "audio/wav"
+      "audio": [
+        { "src": "assets/audio/role-d.wav", "type": "audio/wav" }
+      ]
     }
   }
 }

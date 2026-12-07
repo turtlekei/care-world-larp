@@ -1,0 +1,20 @@
+# clasp 只推送 src/ 內容（見 .clasp.json 的 rootDir）。
+# 以下為保險設定，避免任何非程式檔被推送到 GAS。
+
+# 素材與資料（素材由 HTTPS 託管，JSON 已轉為 src/StoryData.gs）
+assets/**
+data/**
+docs/**
+scripts/**
+tests/**
+
+# Git 與本機設定
+.git/**
+.gitignore
+.claspignore
+.clasp.json
+.clasprc.json
+.DS_Store
+**/.DS_Store
+node_modules/**
+README.md

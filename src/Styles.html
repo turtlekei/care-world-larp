@@ -1,0 +1,121 @@
+<!--
+  Styles.html：共用版面與元件。顏色與字型全部使用 Theme.html 的 CSS Variables。
+-->
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-serif);
+    color: var(--color-forest);
+    line-height: 1.3;
+    margin: 0 0 var(--space-2);
+  }
+
+  button {
+    font: inherit;
+    border: 0;
+    border-radius: var(--radius);
+    padding: 12px 20px;
+    background: var(--color-forest);
+    color: var(--color-cream);
+    cursor: pointer;
+    min-height: 44px; /* 手機觸控最小面積 */
+  }
+  button:disabled { background: var(--color-sage); cursor: not-allowed; }
+  button.secondary { background: var(--color-white); color: var(--color-forest); border: 1px solid var(--color-earth); }
+  button.danger { background: var(--color-danger); }
+
+  input[type="password"], input[type="text"], textarea {
+    font: inherit;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--color-sage);
+    border-radius: var(--radius);
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+
+  .status {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+    background: var(--color-white);
+    border: 1px solid var(--color-sage);
+  }
+  .status.ok { color: var(--color-ok); border-color: var(--color-ok); }
+  .status.error { color: var(--color-danger); border-color: var(--color-danger); }
+  .status.pending { color: var(--color-ink); }
+
+  .card {
+    background: var(--color-white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: var(--space-3);
+  }
+
+  .hidden { display: none !important; }
+
+  /* ---------- 主持人（16:9 投影） ---------- */
+  .host-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .host-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    font-size: var(--size-host-body);
+  }
+  .host-controls {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-white);
+    border-top: 1px solid var(--color-sage);
+  }
+
+  /* ---------- 玩家（手機直式） ---------- */
+  .player-shell {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: var(--space-2) var(--space-2) var(--space-4);
+    font-size: var(--size-player-body);
+    line-height: 1.7;
+  }
+  .player-banner {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-forest);
+    color: var(--color-cream);
+    font-size: 14px;
+  }
+  .player-banner.offline { background: var(--color-danger); }
+  .player-portrait {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+    display: block;
+    margin-bottom: var(--space-2);
+  }
+
+  /* 長文字與小螢幕不溢出 */
+  .wrap { overflow-wrap: anywhere; word-break: break-word; }
+</style>
